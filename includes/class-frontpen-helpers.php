@@ -108,6 +108,138 @@ class Frontpen_Helpers {
 	}
 
 	/**
+	 * HTML tags editable in classic (non-block) content, driven by the same
+	 * block-type settings: paragraphs, headings and list items.
+	 *
+	 * @return string[] Lowercase tag names.
+	 */
+	public static function classic_tags() {
+		$tags = array();
+		if ( self::is_block_enabled( 'core/paragraph' ) ) {
+			$tags[] = 'p';
+		}
+		if ( self::is_block_enabled( 'core/heading' ) ) {
+			for ( $level = 1; $level <= 6; $level++ ) {
+				$tags[] = 'h' . $level;
+			}
+		}
+		if ( self::is_block_enabled( 'core/list-item' ) ) {
+			$tags[] = 'li';
+		}
+		return $tags;
+	}
+
+	/**
+	 * Whether an element's inner HTML is safe to edit as plain inline text.
+	 *
+	 * Two families are rejected: nested block-level markup, which the
+	 * classic-mode regex cannot bound reliably (e.g. a list item containing a
+	 * sub-list), and media or form elements, which the inline sanitiser would
+	 * strip on save — editing the text around an image must never delete it.
+	 *
+	 * @param string $html Inner HTML.
+	 * @return bool
+	 */
+	public static function classic_inner_is_flat( $html ) {
+		return ! preg_match(
+			'/<(?:p|h[1-6]|li|ul|ol|div|table|blockquote|figure|pre|section|article|aside|form|iframe|script|style'
+			. '|img|picture|video|audio|svg|canvas|object|embed|input|button|select|textarea)\b/i',
+			(string) $html
+		);
+	}
+
+	/**
+	 * Whether an opening tag carries the frontpen-no-edit opt-out class.
+	 *
+	 * @param string $open_tag Full opening tag markup.
+	 * @return bool
+	 */
+	public static function classic_opts_out( $open_tag ) {
+		if ( ! preg_match( '/\bclass\s*=\s*("([^"]*)"|\'([^\']*)\')/i', (string) $open_tag, $m ) ) {
+			return false;
+		}
+		$classes = preg_split( '/\s+/', isset( $m[3] ) ? $m[3] : $m[2] );
+		return in_array( Frontpen_Locks::NO_EDIT_CLASS, (array) $classes, true );
+	}
+
+	/**
+	 * Elements of one tag inside raw classic post content, in source order.
+	 *
+	 * Each candidate records the exact inner-HTML span so a save can splice
+	 * new text into place without touching the opening tag or anything
+	 * around it.
+	 *
+	 * @param string $content Raw post content (no blocks).
+	 * @param string $tag     Tag name (p, h1..h6, li).
+	 * @return array[] Arrays of { open, inner, offset, editable, norm }.
+	 */
+	public static function classic_candidates( $content, $tag ) {
+		$candidates = array();
+		$pattern    = '/(<' . $tag . '\b[^>]*>)(.*?)(<\/' . $tag . '\s*>)/is';
+
+		if ( ! preg_match_all( $pattern, (string) $content, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER ) ) {
+			return $candidates;
+		}
+
+		foreach ( $matches as $m ) {
+			$open  = $m[1][0];
+			$inner = $m[2][0];
+			$norm  = self::normalize_text( $inner );
+
+			$candidates[] = array(
+				'open'     => $open,
+				'inner'    => $inner,
+				'offset'   => $m[2][1],
+				'norm'     => $norm,
+				'editable' => '' !== $norm
+					&& self::classic_inner_is_flat( $inner )
+					&& ! self::classic_opts_out( $open ),
+			);
+		}
+
+		return $candidates;
+	}
+
+	/**
+	 * Whether raw classic content has at least one editable element.
+	 *
+	 * @param string $content Raw post content.
+	 * @return bool
+	 */
+	public static function content_has_classic_candidates( $content ) {
+		if ( has_blocks( (string) $content ) ) {
+			return false;
+		}
+		foreach ( self::classic_tags() as $tag ) {
+			foreach ( self::classic_candidates( $content, $tag ) as $candidate ) {
+				if ( $candidate['editable'] ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Reduce inner text to the same form WordPress renders in the browser.
+	 *
+	 * The rendered page runs through wptexturize (curly quotes, em dashes,
+	 * entities) so it never matches the raw stored markup character for
+	 * character. Applying the same typography transformations before comparing
+	 * preserves punctuation in the conflict check without false mismatches.
+	 *
+	 * @param string $html HTML string.
+	 * @return string
+	 */
+	public static function normalize_text( $html ) {
+		$text = wp_strip_all_tags( wptexturize( (string) $html ) );
+		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+		$text = str_replace( "\xc2\xa0", ' ', $text );
+		$text = preg_replace( '/\s+/', ' ', $text );
+		return trim( (string) $text );
+	}
+
+	/**
 	 * The inline HTML tags an editor is allowed to keep inside a block.
 	 *
 	 * Everything block-level is intentionally excluded so a paragraph stays a

@@ -44,6 +44,9 @@ class Frontpen_REST {
 					'block_name' => array( 'required' => true, 'type' => 'string' ),
 					'original'   => array( 'required' => false, 'type' => 'string' ),
 					'content'    => array( 'required' => true, 'type' => 'string' ),
+					'mode'       => array( 'required' => false, 'type' => 'string', 'enum' => array( 'block', 'classic' ), 'default' => 'block' ),
+					'tag'        => array( 'required' => false, 'type' => 'string' ),
+					'source'     => array( 'required' => false, 'type' => 'integer', 'minimum' => 0 ),
 				),
 			)
 		);
@@ -110,6 +113,10 @@ class Frontpen_REST {
 			return new WP_Error( 'frontpen_locked', __( 'This content is locked.', 'frontpen' ), array( 'status' => 403 ) );
 		}
 
+		if ( 'classic' === $request->get_param( 'mode' ) ) {
+			return $this->save_classic( $post, $request, $original, $content );
+		}
+
 		$blocks  = parse_blocks( $post->post_content );
 		$counter = 0;
 		$target  = null;
@@ -138,7 +145,7 @@ class Frontpen_REST {
 		// what is stored, otherwise we would overwrite someone else's change.
 		if ( '' !== $original ) {
 			$stored_inner = $this->extract_inner( $block['innerHTML'], $tag );
-			if ( $this->normalize( $stored_inner ) !== $this->normalize( $original ) ) {
+			if ( Frontpen_Helpers::normalize_text( $stored_inner ) !== Frontpen_Helpers::normalize_text( $original ) ) {
 				return new WP_Error( 'frontpen_conflict', __( 'This content changed on the server. Please reload.', 'frontpen' ), array( 'status' => 409 ) );
 			}
 		}
@@ -180,6 +187,75 @@ class Frontpen_REST {
 			array(
 				'saved'   => true,
 				'index'   => $index,
+				'content' => $content,
+			),
+			200
+		);
+	}
+
+	/**
+	 * Persist an edit to classic (non-block) content.
+	 *
+	 * The element is addressed by its tag and source position among that
+	 * tag's elements in the stored content — the same enumeration the
+	 * front end used when annotating — and the stored text must still match
+	 * what the editor started from before anything is written.
+	 *
+	 * @param WP_Post         $post     Target post.
+	 * @param WP_REST_Request $request  Request.
+	 * @param string          $original Inner HTML the edit started from.
+	 * @param string          $content  Sanitised replacement inner HTML.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	private function save_classic( $post, WP_REST_Request $request, $original, $content ) {
+		$tag    = strtolower( sanitize_key( $request->get_param( 'tag' ) ) );
+		$source = (int) $request->get_param( 'source' );
+
+		if ( has_blocks( $post->post_content )
+			|| ! in_array( $tag, Frontpen_Helpers::classic_tags(), true ) ) {
+			return new WP_Error( 'frontpen_conflict', __( 'This content changed on the server. Please reload.', 'frontpen' ), array( 'status' => 409 ) );
+		}
+
+		$candidates = Frontpen_Helpers::classic_candidates( $post->post_content, $tag );
+
+		if ( ! isset( $candidates[ $source ] ) || ! $candidates[ $source ]['editable'] ) {
+			return new WP_Error( 'frontpen_not_found', __( 'The edited block could not be located.', 'frontpen' ), array( 'status' => 409 ) );
+		}
+
+		$candidate = $candidates[ $source ];
+
+		// Optimistic-concurrency guard, same contract as block saves. Classic
+		// saves always require it: without a match we cannot prove the source
+		// element still holds the text the editor started from.
+		if ( '' === $original
+			|| $candidate['norm'] !== Frontpen_Helpers::normalize_text( $original ) ) {
+			return new WP_Error( 'frontpen_conflict', __( 'This content changed on the server. Please reload.', 'frontpen' ), array( 'status' => 409 ) );
+		}
+
+		$updated = substr_replace(
+			$post->post_content,
+			$content,
+			$candidate['offset'],
+			strlen( $candidate['inner'] )
+		);
+
+		$result = wp_update_post(
+			array(
+				'ID'           => $post->ID,
+				// wp_update_post unslashes internally, so slash first.
+				'post_content' => wp_slash( $updated ),
+			),
+			true
+		);
+
+		if ( is_wp_error( $result ) ) {
+			return new WP_Error( 'frontpen_save_failed', $result->get_error_message(), array( 'status' => 500 ) );
+		}
+
+		return new WP_REST_Response(
+			array(
+				'saved'   => true,
+				'index'   => (int) $request->get_param( 'index' ),
 				'content' => $content,
 			),
 			200
@@ -287,24 +363,5 @@ class Frontpen_REST {
 			$html,
 			1
 		);
-	}
-
-	/**
-	 * Reduce inner text to the same form WordPress renders in the browser.
-	 *
-	 * The rendered page runs through wptexturize (curly quotes, em dashes,
-	 * entities) so it never matches the raw stored markup character for
-	 * character. Applying the same typography transformations before comparing
-	 * preserves punctuation in the conflict check without false mismatches.
-	 *
-	 * @param string $html HTML string.
-	 * @return string
-	 */
-	private function normalize( $html ) {
-		$text = wp_strip_all_tags( wptexturize( (string) $html ) );
-		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
-		$text = str_replace( "\xc2\xa0", ' ', $text );
-		$text = preg_replace( '/\s+/', ' ', $text );
-		return trim( (string) $text );
 	}
 }

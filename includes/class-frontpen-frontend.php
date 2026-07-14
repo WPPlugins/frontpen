@@ -19,6 +19,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * `render_block` filter). The REST layer reproduces the identical walk over
  * parse_blocks(), so an index on the page always resolves to the same source
  * block on the server, even for blocks nested inside groups or columns.
+ *
+ * Classic (non-block) content instead matches each rendered element back to
+ * the identical element in the stored post_content by tag and normalised
+ * text, and stamps that source position on the element. Elements the server
+ * cannot verifiably locate in the stored content (theme or shortcode output,
+ * nested lists) are simply not made editable.
  */
 class Frontpen_Frontend {
 
@@ -49,6 +55,13 @@ class Frontpen_Frontend {
 	 * @var bool
 	 */
 	private $show_fallback = false;
+
+	/**
+	 * Whether the target post is classic (non-block) content with editable text.
+	 *
+	 * @var bool
+	 */
+	private $classic = false;
 
 	/**
 	 * Wire up the hooks.
@@ -88,7 +101,13 @@ class Frontpen_Frontend {
 			$this->show_fallback = (bool) apply_filters( 'frontpen_show_editor_fallback', $show_fallback, $post_id );
 
 			$post = get_post( $post_id );
+
+			$this->classic = $post
+				&& ! has_blocks( $post->post_content )
+				&& Frontpen_Helpers::content_has_classic_candidates( $post->post_content );
+
 			if ( ! $this->show_fallback
+				&& ! $this->classic
 				&& ( ! $post || ! Frontpen_Helpers::content_has_enabled_blocks( $post->post_content ) ) ) {
 				return;
 			}
@@ -98,6 +117,11 @@ class Frontpen_Frontend {
 			// Scope the render_block annotation to this post's own content only.
 			add_filter( 'the_content', array( $this, 'scope_open' ), 0 );
 			add_filter( 'the_content', array( $this, 'scope_close' ), 11 );
+
+			if ( $this->classic ) {
+				// After wpautop (10) and do_shortcode (11) so the final markup is seen.
+				add_filter( 'the_content', array( $this, 'annotate_classic' ), 12 );
+			}
 		}
 	}
 
@@ -124,6 +148,82 @@ class Frontpen_Frontend {
 	public function scope_close( $content ) {
 		$this->active = false;
 		return $content;
+	}
+
+	/**
+	 * Annotate classic (non-block) content: mark each rendered element that
+	 * can be verifiably matched to an element in the stored post_content.
+	 *
+	 * Identical texts are claimed in source order via a per-tag pointer, so
+	 * two paragraphs with the same wording still map to distinct elements.
+	 *
+	 * @param string $content Rendered post content.
+	 * @return string
+	 */
+	public function annotate_classic( $content ) {
+		if ( ! $this->classic || (int) get_the_ID() !== $this->post_id ) {
+			return $content;
+		}
+
+		$post = get_post( $this->post_id );
+		$tags = Frontpen_Helpers::classic_tags();
+		if ( ! $post || ! $tags ) {
+			return $content;
+		}
+
+		$candidates = array();
+		$pointer    = array();
+		foreach ( $tags as $tag ) {
+			$candidates[ $tag ] = Frontpen_Helpers::classic_candidates( $post->post_content, $tag );
+			$pointer[ $tag ]    = 0;
+		}
+
+		$index   = 0;
+		$pattern = '/(<(' . implode( '|', $tags ) . ')\b[^>]*>)(.*?)(<\/\2\s*>)/is';
+
+		return preg_replace_callback(
+			$pattern,
+			function ( $m ) use ( &$candidates, &$pointer, &$index ) {
+				$open  = $m[1];
+				$tag   = strtolower( $m[2] );
+				$inner = $m[3];
+
+				if ( false !== strpos( $open, 'data-frontpen-' )
+					|| ! Frontpen_Helpers::classic_inner_is_flat( $inner )
+					|| Frontpen_Helpers::classic_opts_out( $open ) ) {
+					return $m[0];
+				}
+
+				$norm = Frontpen_Helpers::normalize_text( $inner );
+				if ( '' === $norm ) {
+					return $m[0];
+				}
+
+				$source = -1;
+				$total  = count( $candidates[ $tag ] );
+				for ( $k = $pointer[ $tag ]; $k < $total; $k++ ) {
+					if ( $candidates[ $tag ][ $k ]['editable'] && $candidates[ $tag ][ $k ]['norm'] === $norm ) {
+						$source          = $k;
+						$pointer[ $tag ] = $k + 1;
+						break;
+					}
+				}
+
+				if ( $source < 0 ) {
+					return $m[0];
+				}
+
+				$attrs = sprintf(
+					' data-frontpen-editable="1" data-frontpen-mode="classic" data-frontpen-index="%d" data-frontpen-source="%d" data-frontpen-tag="%s" data-frontpen-block="frontpen/classic" data-frontpen-locked="0"',
+					$index++,
+					$source,
+					esc_attr( $tag )
+				);
+
+				return substr( $open, 0, -1 ) . $attrs . '>' . $inner . $m[4];
+			},
+			$content
+		);
 	}
 
 	/**

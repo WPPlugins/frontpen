@@ -214,19 +214,28 @@
 		pending++;
 		setStatus( i18n.saving || 'Saving…' );
 
+		var data = {
+			post_id: cfg.postId,
+			index: parseInt( el.getAttribute( 'data-frontpen-index' ), 10 ),
+			block_name: el.getAttribute( 'data-frontpen-block' ),
+			original: original,
+			content: content
+		};
+
+		// Classic (non-block) elements are addressed by tag + source position.
+		if ( el.getAttribute( 'data-frontpen-mode' ) === 'classic' ) {
+			data.mode = 'classic';
+			data.tag = el.getAttribute( 'data-frontpen-tag' );
+			data.source = parseInt( el.getAttribute( 'data-frontpen-source' ), 10 );
+		}
+
 		// Serialising writes avoids two block saves racing to update the same post.
 		var request = function () {
 			el._frontpenSaving = true;
 			return apiFetch( {
 				url: cfg.restUrl + '/save',
 				method: 'POST',
-				data: {
-					post_id: cfg.postId,
-					index: parseInt( el.getAttribute( 'data-frontpen-index' ), 10 ),
-					block_name: el.getAttribute( 'data-frontpen-block' ),
-					original: original,
-					content: content
-				}
+				data: data
 			} );
 		};
 

@@ -4,7 +4,7 @@ Tags: front-end editing, inline editing, content team, editor, block editor
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,12 +19,14 @@ It is built for **content teams and copywriters** who just need to correct wordi
 = How it works =
 
 * Editable blocks are marked up as they render, using a post-order index that the server reproduces exactly. This means editing works even for blocks nested inside Group, Columns or Cover blocks.
+* Classic (non-block) posts work too: each rendered paragraph, heading or list item is matched back to the identical element in the stored content, and only that element's text is replaced on save. Elements the server cannot verifiably match — theme or shortcode output, nested lists, anything containing an image — are left alone rather than risk changing the design.
 * Saves go through a dedicated REST endpoint that re-parses and re-serialises the post's blocks server-side, so nothing about the block structure is lost.
 * Every save is a standard WordPress revision, so you get a full history and can roll back at any time.
 
 = Features =
 
 * **Inline editing** of paragraphs, headings and list items on the live page.
+* **Classic content support** — posts written as plain HTML (classic editor, imported or programmatic content) are just as editable as block posts.
 * **Block markup preserved** — attributes, classes and layout survive every save.
 * **Native revisions** — each edit is a WordPress revision, plus a one-click "Undo last save".
 * **Autosave** a moment after typing stops (configurable, or turn it off).
@@ -52,7 +54,7 @@ A user must (1) be logged in, (2) have one of the roles you allow in the setting
 
 = Which blocks can be edited? =
 
-Text blocks: paragraphs, headings and list items. Layout and media blocks are intentionally left alone so the page structure stays intact.
+Text blocks: paragraphs, headings and list items — both as Gutenberg blocks and as plain HTML elements in classic (non-block) content. Layout and media blocks are intentionally left alone so the page structure stays intact.
 
 = Can visitors see the editor? =
 
@@ -60,7 +62,7 @@ No. The editing UI and its markup are only added for logged-in users who are all
 
 = Why does the button say "Open editor" instead of "Edit page"? =
 
-Inline editing requires supported Gutenberg paragraph, heading or list-item blocks in the page content. If a page is built with classic content or a page builder, Frontpen keeps the edit option visible and safely links to the standard WordPress editor.
+Inline editing works on Gutenberg text blocks and on plain HTML elements in classic content. If a page's visible text comes from somewhere else — a page builder, shortcodes, theme templates or custom fields — Frontpen cannot verify that editing it is safe, so it keeps the edit option visible and links to the standard WordPress editor instead.
 
 = Why is there no Frontpen button on a WooCommerce product? =
 
@@ -86,6 +88,11 @@ Before writing, the server checks that the block still contains the text the edi
 
 == Changelog ==
 
+= 1.2.0 =
+* Inline editing now works on classic (non-block) content: plain-HTML paragraphs, headings and list items are matched back to the stored content and edited in place.
+* Elements that cannot be verifiably matched — page-builder or shortcode output, nested lists, elements containing images or media — are never made editable, so the design cannot be broken.
+* Classic saves reuse the same conflict detection, sanitisation, revisions and undo as block saves.
+
 = 1.1.1 =
 * Hide the no-block fallback on unsupported WooCommerce products and other custom post types.
 * Keep inline editing available when a custom post type actually contains supported Gutenberg blocks.
@@ -103,6 +110,9 @@ Before writing, the server checks that the block still contains the text the edi
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds inline editing for classic (non-block) posts — plain HTML content is now editable on the live page.
 
 = 1.1.1 =
 Removes the confusing Frontpen fallback notice from unsupported WooCommerce product pages.
