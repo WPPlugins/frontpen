@@ -1,0 +1,245 @@
+<?php
+/**
+ * Front-end integration: mark editable blocks and load the editor assets.
+ *
+ * @package Frontpen
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Adds editing hooks to the live page for permitted users only.
+ *
+ * Indexing strategy
+ * -----------------
+ * Blocks are numbered by their post-order position among the *enabled* block
+ * types (children before their parent — the exact order WordPress fires the
+ * `render_block` filter). The REST layer reproduces the identical walk over
+ * parse_blocks(), so an index on the page always resolves to the same source
+ * block on the server, even for blocks nested inside groups or columns.
+ */
+class Frontpen_Frontend {
+
+	/**
+	 * Post currently being rendered as the main singular query, or 0.
+	 *
+	 * @var int
+	 */
+	private $post_id = 0;
+
+	/**
+	 * Whether we are inside the main post's the_content pass.
+	 *
+	 * @var bool
+	 */
+	private $active = false;
+
+	/**
+	 * Post-order counter of enabled blocks for the current pass.
+	 *
+	 * @var int
+	 */
+	private $counter = 0;
+
+	/**
+	 * Whether to show the standard-editor fallback when no blocks are editable.
+	 *
+	 * @var bool
+	 */
+	private $show_fallback = false;
+
+	/**
+	 * Wire up the hooks.
+	 */
+	public function init() {
+		add_action( 'wp', array( $this, 'resolve_target' ) );
+		add_filter( 'render_block', array( $this, 'annotate_block' ), 20, 2 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
+	}
+
+	/**
+	 * Decide, once per request, whether this page is an editable singular post.
+	 */
+	public function resolve_target() {
+		if ( is_admin() || ! is_singular() ) {
+			return;
+		}
+
+		$post_id = get_queried_object_id();
+		if ( ! $post_id || Frontpen_Locks::is_post_locked( $post_id ) ) {
+			return;
+		}
+
+		if ( Frontpen_Locks::user_can_edit( $post_id ) ) {
+			$post_type = get_post_type( $post_id );
+			$show_fallback = in_array( $post_type, array( 'post', 'page' ), true );
+
+			/**
+			 * Whether normal posts/pages without supported blocks show an editor link.
+			 *
+			 * Custom post types default to no fallback because their visible content
+			 * commonly comes from custom fields or templates rather than post_content.
+			 *
+			 * @param bool $show_fallback Whether to show the fallback.
+			 * @param int  $post_id       Current post ID.
+			 */
+			$this->show_fallback = (bool) apply_filters( 'frontpen_show_editor_fallback', $show_fallback, $post_id );
+
+			$post = get_post( $post_id );
+			if ( ! $this->show_fallback
+				&& ( ! $post || ! Frontpen_Helpers::content_has_enabled_blocks( $post->post_content ) ) ) {
+				return;
+			}
+
+			$this->post_id = $post_id;
+
+			// Scope the render_block annotation to this post's own content only.
+			add_filter( 'the_content', array( $this, 'scope_open' ), 0 );
+			add_filter( 'the_content', array( $this, 'scope_close' ), 11 );
+		}
+	}
+
+	/**
+	 * Begin annotating: only for the main post's content.
+	 *
+	 * @param string $content Post content.
+	 * @return string
+	 */
+	public function scope_open( $content ) {
+		if ( (int) get_the_ID() === $this->post_id ) {
+			$this->active  = true;
+			$this->counter = 0;
+		}
+		return $content;
+	}
+
+	/**
+	 * Stop annotating once the post content has rendered.
+	 *
+	 * @param string $content Post content.
+	 * @return string
+	 */
+	public function scope_close( $content ) {
+		$this->active = false;
+		return $content;
+	}
+
+	/**
+	 * Inject data attributes into each enabled block as it renders.
+	 *
+	 * @param string $html  Rendered block HTML.
+	 * @param array  $block Parsed block.
+	 * @return string
+	 */
+	public function annotate_block( $html, $block ) {
+		if ( ! $this->active || empty( $block['blockName'] ) ) {
+			return $html;
+		}
+
+		if ( ! Frontpen_Helpers::is_block_enabled( $block['blockName'] ) ) {
+			return $html;
+		}
+
+		$index = $this->counter;
+		$this->counter++;
+
+		$tag = self::block_tag( $block );
+		if ( ! $tag ) {
+			return $html;
+		}
+
+		$locked = Frontpen_Locks::is_block_locked( $block ) || ! empty( $block['innerBlocks'] );
+
+		// WordPress' HTML API is resilient to attribute order and unusual spacing.
+		$processor = new WP_HTML_Tag_Processor( $html );
+		if ( ! $processor->next_tag( array( 'tag_name' => $tag ) ) ) {
+			return $html;
+		}
+
+		$processor->set_attribute( 'data-frontpen-editable', '1' );
+		$processor->set_attribute( 'data-frontpen-index', (string) $index );
+		$processor->set_attribute( 'data-frontpen-block', $block['blockName'] );
+		$processor->set_attribute( 'data-frontpen-tag', $tag );
+		$processor->set_attribute( 'data-frontpen-locked', $locked ? '1' : '0' );
+
+		return $processor->get_updated_html();
+	}
+
+	/**
+	 * Resolve the HTML tag that carries a block's editable text.
+	 *
+	 * @param array $block Parsed block.
+	 * @return string Tag name, or '' if unknown.
+	 */
+	public static function block_tag( $block ) {
+		switch ( $block['blockName'] ) {
+			case 'core/paragraph':
+				return 'p';
+			case 'core/list-item':
+				return 'li';
+			case 'core/heading':
+				$level = isset( $block['attrs']['level'] ) ? (int) $block['attrs']['level'] : 2;
+				$level = min( 6, max( 1, $level ) );
+				return 'h' . $level;
+		}
+		return '';
+	}
+
+	/**
+	 * Enqueue the editor script and styles for permitted users.
+	 */
+	public function enqueue() {
+		if ( ! $this->post_id ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'frontpen-editor',
+			FRONTPEN_URL . 'assets/css/frontpen-editor.css',
+			array(),
+			FRONTPEN_VERSION
+		);
+
+		wp_enqueue_script(
+			'frontpen-editor',
+			FRONTPEN_URL . 'assets/js/frontpen-editor.js',
+			array( 'wp-api-fetch' ),
+			FRONTPEN_VERSION,
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+
+		wp_localize_script(
+			'frontpen-editor',
+			'FRONTPEN_CONFIG',
+			array(
+				'restUrl'       => esc_url_raw( rest_url( 'frontpen/v1' ) ),
+				'nonce'         => wp_create_nonce( 'wp_rest' ),
+				'postId'        => $this->post_id,
+				'editUrl'       => esc_url_raw( get_edit_post_link( $this->post_id, 'raw' ) ),
+				'showFallback'  => $this->show_fallback,
+				'autosave'      => (int) Frontpen_Settings::get( 'autosave' ),
+				'autosaveDelay' => (int) Frontpen_Settings::get( 'autosave_delay' ),
+				'i18n'          => array(
+					'edit'         => __( 'Edit page', 'frontpen' ),
+					'openEditor'   => __( 'Open editor', 'frontpen' ),
+					'noBlocks'     => __( 'No inline-editable text blocks were found on this page.', 'frontpen' ),
+					'done'         => __( 'Done', 'frontpen' ),
+					'saving'       => __( 'Saving…', 'frontpen' ),
+					'saved'        => __( 'Saved', 'frontpen' ),
+					'saveFailed'   => __( 'Save failed', 'frontpen' ),
+					'conflict'     => __( 'This content changed on the server. Please reload before editing.', 'frontpen' ),
+					'locked'       => __( 'Locked', 'frontpen' ),
+					'undo'         => __( 'Undo last save', 'frontpen' ),
+					'unsaved'      => __( 'You have unsaved changes.', 'frontpen' ),
+					'revertOk'     => __( 'Reverted. Reloading…', 'frontpen' ),
+					'nothingToUndo' => __( 'Nothing to undo yet.', 'frontpen' ),
+				),
+			)
+		);
+	}
+}

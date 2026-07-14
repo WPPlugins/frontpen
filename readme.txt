@@ -1,0 +1,114 @@
+=== Frontpen – Front-End Editor ===
+Contributors: gopalbogati
+Tags: front-end editing, inline editing, content team, editor, block editor
+Requires at least: 6.4
+Tested up to: 7.0
+Requires PHP: 7.4
+Stable tag: 1.1.2
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Edit copy directly on the live page. Click, type, save — block markup is preserved and every change is a native revision.
+
+== Description ==
+
+Frontpen lets logged-in editors update paragraphs, headings and list items **on the front end of the site**, without opening the block editor. Click a piece of text, type your change, and it saves — the surrounding block markup, attributes and layout are left untouched.
+
+It is built for **content teams and copywriters** who just need to correct wording, not rebuild pages.
+
+= How it works =
+
+* Editable blocks are marked up as they render, using a post-order index that the server reproduces exactly. This means editing works even for blocks nested inside Group, Columns or Cover blocks.
+* Saves go through a dedicated REST endpoint that re-parses and re-serialises the post's blocks server-side, so nothing about the block structure is lost.
+* Every save is a standard WordPress revision, so you get a full history and can roll back at any time.
+
+= Features =
+
+* **Inline editing** of paragraphs, headings and list items on the live page.
+* **Block markup preserved** — attributes, classes and layout survive every save.
+* **Native revisions** — each edit is a WordPress revision, plus a one-click "Undo last save".
+* **Autosave** a moment after typing stops (configurable, or turn it off).
+* **Unsaved-changes guard** warns before you navigate away with pending edits.
+* **Edit-mode toolbar** — a small floating bar toggles editing on and off, so normal browsing is never disrupted.
+* **Reliable front-page control** — authorized editors get an edit option on normal posts/pages; pages without supported blocks link to the standard WordPress editor instead of failing silently.
+* **Safe rapid editing** — saves are queued to prevent simultaneous block updates from overwriting one another.
+* **Role controls** — choose exactly which roles may edit on the front end.
+* **Locking** — lock a whole post from the editor screen, or exclude a single block by adding the `frontpen-no-edit` CSS class.
+* **Security first** — every capability, lock and block type is re-checked on the server; the browser is never trusted.
+* **No build step, no page builder** — plain PHP, CSS and JavaScript.
+
+= Who can edit =
+
+A user must (1) be logged in, (2) have one of the roles you allow in the settings, and (3) already have permission to edit that specific post. Visitors never see the editor or its markup.
+
+== Installation ==
+
+1. Upload the `frontpen` folder to `/wp-content/plugins/`, or install it from the Plugins screen.
+2. Activate the plugin.
+3. Go to **Settings → Front-End Editor** to choose editable block types and allowed roles.
+4. Visit any post or page you can edit and click **Edit page** in the floating toolbar.
+
+== Frequently Asked Questions ==
+
+= Which blocks can be edited? =
+
+Text blocks: paragraphs, headings and list items. Layout and media blocks are intentionally left alone so the page structure stays intact.
+
+= Can visitors see the editor? =
+
+No. The editing UI and its markup are only added for logged-in users who are allowed to edit the post.
+
+= Why does the button say "Open editor" instead of "Edit page"? =
+
+Inline editing requires supported Gutenberg paragraph, heading or list-item blocks in the page content. If a page is built with classic content or a page builder, Frontpen keeps the edit option visible and safely links to the standard WordPress editor.
+
+= Why is there no Frontpen button on a WooCommerce product? =
+
+WooCommerce product screens commonly render titles, prices and summaries from product fields and templates rather than Gutenberg post content. Frontpen stays hidden when it cannot safely edit those fields. A product description built with supported Gutenberg blocks can still use inline editing.
+
+= How do I stop a specific block from being edited? =
+
+Add the CSS class `frontpen-no-edit` to the block in the block editor (Advanced → Additional CSS class(es)). To lock an entire post, tick "Lock this content from front-end editing" in the Front-End Editing box on the edit screen.
+
+= Does it work with custom post types? =
+
+Yes, for any public post type whose content is built from supported blocks.
+
+= What happens if two people edit at once? =
+
+Before writing, the server checks that the block still contains the text the editor started from. If it changed, the save is refused and you are asked to reload, so no one's work is silently overwritten.
+
+== Screenshots ==
+
+1. The floating edit-mode toolbar on a live page.
+2. Editing a paragraph inline.
+3. The settings screen for block types and roles.
+
+== Changelog ==
+
+= 1.1.1 =
+* Hide the no-block fallback on unsupported WooCommerce products and other custom post types.
+* Keep inline editing available when a custom post type actually contains supported Gutenberg blocks.
+* Avoid loading editor assets on unsupported custom post types with no editable content.
+
+= 1.1.0 =
+* Keep an edit control visible to authorized users when a page has no supported inline-editable blocks.
+* Improve front-page detection by removing an unnecessary main-query restriction.
+* Queue rapid saves and preserve edits typed while an earlier save is running.
+* Use the WordPress HTML API for safer block annotation.
+* Defer the front-end script, cache block settings per request, and add a Plugins-screen settings shortcut.
+* Strengthen conflict detection and prevent nested blocks from being flattened by inline editing.
+
+= 1.0.0 =
+* Initial release.
+
+== Upgrade Notice ==
+
+= 1.1.1 =
+Removes the confusing Frontpen fallback notice from unsupported WooCommerce product pages.
+
+= 1.1.0 =
+Fixes missing front-page edit controls and makes rapid inline saving safer and faster.
+
+= 1.0.0 =
+Initial release.
