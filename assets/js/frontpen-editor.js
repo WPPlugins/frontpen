@@ -103,6 +103,13 @@
 		document.body.classList.add( 'frontpen-editing' );
 		toggleBtn.textContent = i18n.done || 'Done';
 
+		var unlocked = 0;
+		editableEls().forEach( function ( el ) {
+			if ( el.getAttribute( 'data-frontpen-locked' ) !== '1' ) {
+				unlocked++;
+			}
+		} );
+
 		editableEls().forEach( function ( el ) {
 			if ( el.getAttribute( 'data-frontpen-locked' ) === '1' ) {
 				el.classList.add( 'frontpen-locked' );
@@ -118,7 +125,7 @@
 			el.addEventListener( 'keydown', onKeydown );
 		} );
 
-		setStatus( '' );
+		setStatus( ( i18n.regions || '%d text regions editable — click any text to edit.' ).replace( '%d', unlocked ) );
 	}
 
 	function stopEditing() {

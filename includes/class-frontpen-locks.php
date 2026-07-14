@@ -36,8 +36,10 @@ class Frontpen_Locks {
 	/**
 	 * Whether the current user is permitted to use the front-end editor at all.
 	 *
-	 * Combines the plugin's role allow-list with WordPress' own per-post
-	 * capability check — both must pass.
+	 * WordPress' own per-post capability check always applies. On top of it,
+	 * per-user lists take precedence over the role allow-list: blocked wins,
+	 * then explicitly allowed users, then roles. Administrators can never be
+	 * blocked, mirroring the role list's rule.
 	 *
 	 * @param int $post_id Post being viewed.
 	 * @return bool
@@ -51,8 +53,21 @@ class Frontpen_Locks {
 			return false;
 		}
 
+		$user     = wp_get_current_user();
+		$login    = strtolower( $user->user_login );
+		$is_admin = in_array( 'administrator', (array) $user->roles, true );
+
+		$blocked = array_map( 'strtolower', (array) Frontpen_Settings::get( 'blocked_users' ) );
+		if ( ! $is_admin && in_array( $login, $blocked, true ) ) {
+			return false;
+		}
+
+		$allowed_users = array_map( 'strtolower', (array) Frontpen_Settings::get( 'allowed_users' ) );
+		if ( in_array( $login, $allowed_users, true ) ) {
+			return true;
+		}
+
 		$allowed = (array) Frontpen_Settings::get( 'allowed_roles' );
-		$user    = wp_get_current_user();
 		$matches = array_intersect( $allowed, (array) $user->roles );
 
 		return ! empty( $matches );

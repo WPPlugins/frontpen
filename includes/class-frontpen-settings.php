@@ -25,6 +25,8 @@ class Frontpen_Settings {
 		return array(
 			'enabled_blocks'   => array( 'core/paragraph', 'core/heading', 'core/list-item' ),
 			'allowed_roles'    => array( 'administrator', 'editor' ),
+			'allowed_users'    => array(),
+			'blocked_users'    => array(),
 			'autosave'         => 1,
 			'autosave_delay'   => 1500,
 		);
@@ -120,6 +122,15 @@ class Frontpen_Settings {
 			$clean['allowed_roles'][] = 'administrator';
 		}
 
+		// Per-user lists: comma- or newline-separated usernames.
+		foreach ( array( 'allowed_users', 'blocked_users' ) as $key ) {
+			$raw   = isset( $input[ $key ] ) ? $input[ $key ] : '';
+			$names = is_array( $raw ) ? $raw : preg_split( '/[,\n]+/', (string) $raw );
+			$clean[ $key ] = array_values( array_unique( array_filter(
+				array_map( 'sanitize_user', array_map( 'trim', (array) $names ) )
+			) ) );
+		}
+
 		$clean['autosave']       = empty( $input['autosave'] ) ? 0 : 1;
 		$clean['autosave_delay'] = isset( $input['autosave_delay'] )
 			? min( 10000, max( 500, absint( $input['autosave_delay'] ) ) )
@@ -182,6 +193,31 @@ class Frontpen_Settings {
 								<?php endforeach; ?>
 							</fieldset>
 							<p class="description"><?php echo esc_html__( 'A user still needs the standard capability to edit the specific post. Administrators are always allowed.', 'frontpen' ); ?></p>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'Per-user access', 'frontpen' ); ?></th>
+						<td>
+							<p>
+								<label>
+									<?php echo esc_html__( 'Always allow these users:', 'frontpen' ); ?><br />
+									<input type="text" class="regular-text"
+										name="<?php echo esc_attr( self::OPTION ); ?>[allowed_users]"
+										value="<?php echo esc_attr( implode( ', ', (array) $settings['allowed_users'] ) ); ?>"
+										placeholder="<?php echo esc_attr__( 'username1, username2', 'frontpen' ); ?>" />
+								</label>
+							</p>
+							<p style="margin-top:8px;">
+								<label>
+									<?php echo esc_html__( 'Never allow these users:', 'frontpen' ); ?><br />
+									<input type="text" class="regular-text"
+										name="<?php echo esc_attr( self::OPTION ); ?>[blocked_users]"
+										value="<?php echo esc_attr( implode( ', ', (array) $settings['blocked_users'] ) ); ?>"
+										placeholder="<?php echo esc_attr__( 'username3', 'frontpen' ); ?>" />
+								</label>
+							</p>
+							<p class="description"><?php echo esc_html__( 'Comma-separated usernames. Blocked wins over allowed; allowed users may edit even if their role is not ticked above. Standard per-post permissions still apply, and administrators can never be blocked.', 'frontpen' ); ?></p>
 						</td>
 					</tr>
 

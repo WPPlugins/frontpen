@@ -4,7 +4,7 @@ Tags: front-end editing, inline editing, content team, editor, block editor
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,7 +19,7 @@ It is built for **content teams and copywriters** who just need to correct wordi
 = How it works =
 
 * Editable blocks are marked up as they render, using a post-order index that the server reproduces exactly. This means editing works even for blocks nested inside Group, Columns or Cover blocks.
-* Classic (non-block) posts work too: each rendered paragraph, heading or list item is matched back to the identical element in the stored content, and only that element's text is replaced on save. Elements the server cannot verifiably match — theme or shortcode output, nested lists, anything containing an image — are left alone rather than risk changing the design.
+* Classic (non-block) posts work too: each rendered paragraph, heading, list item, table cell or caption is matched back to the identical element in the stored content, and only that element's text is replaced on save. Text nested inside wrappers (such as a paragraph inside a list item, common in exported or AI-generated HTML) is found as well. Elements the server cannot verifiably match — theme or shortcode output, anything containing an image — are left alone rather than risk changing the design.
 * Saves go through a dedicated REST endpoint that re-parses and re-serialises the post's blocks server-side, so nothing about the block structure is lost.
 * Every save is a standard WordPress revision, so you get a full history and can roll back at any time.
 
@@ -34,14 +34,14 @@ It is built for **content teams and copywriters** who just need to correct wordi
 * **Edit-mode toolbar** — a small floating bar toggles editing on and off, so normal browsing is never disrupted.
 * **Reliable front-page control** — authorized editors get an edit option on normal posts/pages; pages without supported blocks link to the standard WordPress editor instead of failing silently.
 * **Safe rapid editing** — saves are queued to prevent simultaneous block updates from overwriting one another.
-* **Role controls** — choose exactly which roles may edit on the front end.
+* **Role and per-user controls** — choose which roles may edit, always-allow specific users regardless of role, or block specific users entirely.
 * **Locking** — lock a whole post from the editor screen, or exclude a single block by adding the `frontpen-no-edit` CSS class.
 * **Security first** — every capability, lock and block type is re-checked on the server; the browser is never trusted.
 * **No build step, no page builder** — plain PHP, CSS and JavaScript.
 
 = Who can edit =
 
-A user must (1) be logged in, (2) have one of the roles you allow in the settings, and (3) already have permission to edit that specific post. Visitors never see the editor or its markup.
+A user must (1) be logged in, (2) pass the access rules in the settings, and (3) already have permission to edit that specific post. The access rules combine roles with per-user lists: a blocked user can never edit, an always-allowed user may edit even if their role is not ticked, and everyone else follows the role list. Administrators can never be blocked. Visitors never see the editor or its markup.
 
 == Installation ==
 
@@ -54,7 +54,11 @@ A user must (1) be logged in, (2) have one of the roles you allow in the setting
 
 = Which blocks can be edited? =
 
-Text blocks: paragraphs, headings and list items — both as Gutenberg blocks and as plain HTML elements in classic (non-block) content. Layout and media blocks are intentionally left alone so the page structure stays intact.
+Text blocks: paragraphs, headings and list items — both as Gutenberg blocks and as plain HTML elements in classic (non-block) content. In classic content, table cells, figure captions and definition lists are editable too. Layout and media blocks are intentionally left alone so the page structure stays intact.
+
+= Can I format text while editing? =
+
+Yes — the standard shortcuts work inside an editable region: Ctrl/Cmd+B for bold, Ctrl/Cmd+I for italic, Shift+Enter for a line break. Anything outside the safe inline tag set is stripped on save.
 
 = Can visitors see the editor? =
 
@@ -83,10 +87,16 @@ Before writing, the server checks that the block still contains the text the edi
 == Screenshots ==
 
 1. The floating edit-mode toolbar on a live page.
-2. Editing a paragraph inline.
-3. The settings screen for block types and roles.
+2. Edit mode: paragraphs, headings and list items are click-to-edit, and the toolbar counts the editable regions.
+3. The settings screen: editable blocks, roles and per-user access.
 
 == Changelog ==
+
+= 1.3.0 =
+* Text nested inside wrapper elements is now editable — e.g. a paragraph inside a list item, the structure produced by many HTML exporters and AI tools.
+* Classic content now also supports table cells, figure captions and definition lists.
+* Per-user access control: always-allow specific users regardless of role, or block specific users entirely (administrators can never be blocked).
+* The toolbar reports how many text regions are editable when entering edit mode.
 
 = 1.2.0 =
 * Inline editing now works on classic (non-block) content: plain-HTML paragraphs, headings and list items are matched back to the stored content and edited in place.
@@ -110,6 +120,9 @@ Before writing, the server checks that the block still contains the text the edi
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Makes nested text (list bullets, table cells, captions) editable and adds per-user access control.
 
 = 1.2.0 =
 Adds inline editing for classic (non-block) posts — plain HTML content is now editable on the live page.

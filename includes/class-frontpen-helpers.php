@@ -116,7 +116,8 @@ class Frontpen_Helpers {
 	public static function classic_tags() {
 		$tags = array();
 		if ( self::is_block_enabled( 'core/paragraph' ) ) {
-			$tags[] = 'p';
+			// Other plain-text passages ride on the paragraph toggle.
+			$tags = array( 'p', 'td', 'th', 'figcaption', 'dt', 'dd' );
 		}
 		if ( self::is_block_enabled( 'core/heading' ) ) {
 			for ( $level = 1; $level <= 6; $level++ ) {
@@ -126,7 +127,13 @@ class Frontpen_Helpers {
 		if ( self::is_block_enabled( 'core/list-item' ) ) {
 			$tags[] = 'li';
 		}
-		return $tags;
+
+		/**
+		 * Filter the HTML tags editable in classic (non-block) content.
+		 *
+		 * @param string[] $tags Lowercase tag names.
+		 */
+		return apply_filters( 'frontpen_classic_tags', $tags );
 	}
 
 	/**
@@ -142,7 +149,8 @@ class Frontpen_Helpers {
 	 */
 	public static function classic_inner_is_flat( $html ) {
 		return ! preg_match(
-			'/<(?:p|h[1-6]|li|ul|ol|div|table|blockquote|figure|pre|section|article|aside|form|iframe|script|style'
+			'/<(?:p|h[1-6]|li|ul|ol|div|table|thead|tbody|tfoot|tr|td|th|dl|dt|dd|figcaption'
+			. '|blockquote|figure|pre|section|article|aside|form|iframe|script|style'
 			. '|img|picture|video|audio|svg|canvas|object|embed|input|button|select|textarea)\b/i',
 			(string) $html
 		);

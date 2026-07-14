@@ -179,51 +179,67 @@ class Frontpen_Frontend {
 		}
 
 		$index   = 0;
-		$pattern = '/(<(' . implode( '|', $tags ) . ')\b[^>]*>)(.*?)(<\/\2\s*>)/is';
+		$pattern = '/(<(' . implode( '|', array_map( 'preg_quote', $tags ) ) . ')\b[^>]*>)(.*?)(<\/\2\s*>)/is';
 
-		return preg_replace_callback(
-			$pattern,
-			function ( $m ) use ( &$candidates, &$pointer, &$index ) {
-				$open  = $m[1];
-				$tag   = strtolower( $m[2] );
-				$inner = $m[3];
+		// Named so containers can recurse: a rejected wrapper (e.g. an <li>
+		// holding a <p>) must still have its inner elements annotated.
+		$annotate = null;
+		$annotate = function ( $html ) use ( &$annotate, &$candidates, &$pointer, &$index, $pattern ) {
+			return preg_replace_callback(
+				$pattern,
+				function ( $m ) use ( &$annotate, &$candidates, &$pointer, &$index ) {
+					$open  = $m[1];
+					$tag   = strtolower( $m[2] );
+					$inner = $m[3];
 
-				if ( false !== strpos( $open, 'data-frontpen-' )
-					|| ! Frontpen_Helpers::classic_inner_is_flat( $inner )
-					|| Frontpen_Helpers::classic_opts_out( $open ) ) {
-					return $m[0];
-				}
-
-				$norm = Frontpen_Helpers::normalize_text( $inner );
-				if ( '' === $norm ) {
-					return $m[0];
-				}
-
-				$source = -1;
-				$total  = count( $candidates[ $tag ] );
-				for ( $k = $pointer[ $tag ]; $k < $total; $k++ ) {
-					if ( $candidates[ $tag ][ $k ]['editable'] && $candidates[ $tag ][ $k ]['norm'] === $norm ) {
-						$source          = $k;
-						$pointer[ $tag ] = $k + 1;
-						break;
+					if ( false !== strpos( $open, 'data-frontpen-' ) ) {
+						return $m[0];
 					}
-				}
 
-				if ( $source < 0 ) {
-					return $m[0];
-				}
+					// Opting out a container locks its whole subtree.
+					if ( Frontpen_Helpers::classic_opts_out( $open ) ) {
+						return $m[0];
+					}
 
-				$attrs = sprintf(
-					' data-frontpen-editable="1" data-frontpen-mode="classic" data-frontpen-index="%d" data-frontpen-source="%d" data-frontpen-tag="%s" data-frontpen-block="frontpen/classic" data-frontpen-locked="0"',
-					$index++,
-					$source,
-					esc_attr( $tag )
-				);
+					// Containers aren't editable themselves, but their nested
+					// text elements are — descend instead of skipping them.
+					if ( ! Frontpen_Helpers::classic_inner_is_flat( $inner ) ) {
+						return $open . $annotate( $inner ) . $m[4];
+					}
 
-				return substr( $open, 0, -1 ) . $attrs . '>' . $inner . $m[4];
-			},
-			$content
-		);
+					$norm = Frontpen_Helpers::normalize_text( $inner );
+					if ( '' === $norm ) {
+						return $m[0];
+					}
+
+					$source = -1;
+					$total  = count( $candidates[ $tag ] );
+					for ( $k = $pointer[ $tag ]; $k < $total; $k++ ) {
+						if ( $candidates[ $tag ][ $k ]['editable'] && $candidates[ $tag ][ $k ]['norm'] === $norm ) {
+							$source          = $k;
+							$pointer[ $tag ] = $k + 1;
+							break;
+						}
+					}
+
+					if ( $source < 0 ) {
+						return $m[0];
+					}
+
+					$attrs = sprintf(
+						' data-frontpen-editable="1" data-frontpen-mode="classic" data-frontpen-index="%d" data-frontpen-source="%d" data-frontpen-tag="%s" data-frontpen-block="frontpen/classic" data-frontpen-locked="0"',
+						$index++,
+						$source,
+						esc_attr( $tag )
+					);
+
+					return substr( $open, 0, -1 ) . $attrs . '>' . $inner . $m[4];
+				},
+				$html
+			);
+		};
+
+		return $annotate( $content );
 	}
 
 	/**
@@ -328,6 +344,8 @@ class Frontpen_Frontend {
 					'edit'         => __( 'Edit page', 'frontpen' ),
 					'openEditor'   => __( 'Open editor', 'frontpen' ),
 					'noBlocks'     => __( 'No inline-editable text blocks were found on this page.', 'frontpen' ),
+					/* translators: %d: number of editable text regions. */
+					'regions'      => __( '%d text regions editable — click any text to edit.', 'frontpen' ),
 					'done'         => __( 'Done', 'frontpen' ),
 					'saving'       => __( 'Saving…', 'frontpen' ),
 					'saved'        => __( 'Saved', 'frontpen' ),
