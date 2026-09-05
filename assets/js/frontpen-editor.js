@@ -25,7 +25,37 @@
 	var dirtyEls = []; // elements with unsaved edits
 	var editableCache = null;
 	var saveQueue = Promise.resolve();
-	var statusEl, toggleBtn, undoBtn;
+	var statusEl, toggleBtn, undoBtn, saveBtn;
+	var finishing = false;
+	var reverting = false;
+	var hasSaved = false;
+
+	function refreshStatus() {
+		var failed = dirtyEls.filter( function ( el ) { return el._frontpenError; } );
+		if ( saveBtn ) {
+			saveBtn.hidden = ! editing;
+			saveBtn.disabled = finishing || reverting || ( ! dirtyEls.length && ! pending );
+			undoBtn.disabled = reverting || finishing || pending > 0 || dirtyEls.length > 0 || ! hasSaved;
+			toggleBtn.disabled = finishing || reverting;
+			toggleBtn.setAttribute( 'aria-pressed', editing ? 'true' : 'false' );
+		}
+		if ( failed.length ) {
+			setStatus( failed[0]._frontpenError, 'error' );
+		} else if ( pending || reverting ) {
+			setStatus( i18n.saving || 'Saving…' );
+		} else if ( dirtyEls.length ) {
+			setStatus( i18n.unsaved || 'You have unsaved changes.' );
+		} else if ( hasSaved ) {
+			setStatus( i18n.saved || 'Saved', 'ok' );
+		}
+	}
+
+	function saveAll() {
+		return Promise.all( dirtyEls.slice().map( saveElement ) ).then( function () {
+			if ( pending ) { return saveQueue.then( saveAll ); }
+			return dirtyEls.length === 0;
+		} );
+	}
 
 	/* ------------------------------------------------------------------ */
 	/* Toolbar                                                             */
@@ -44,6 +74,11 @@
 			toggleBtn.className = 'frontpen-btn frontpen-btn-primary';
 			toggleBtn.textContent = i18n.edit || 'Edit page';
 			toggleBtn.addEventListener( 'click', toggleEditing );
+			saveBtn = document.createElement( 'button' );
+			saveBtn.type = 'button';
+			saveBtn.className = 'frontpen-btn frontpen-btn-primary';
+			saveBtn.textContent = i18n.save || 'Save changes';
+			saveBtn.addEventListener( 'click', function () { saveAll(); } );
 
 			undoBtn = document.createElement( 'button' );
 			undoBtn.type = 'button';
@@ -62,11 +97,13 @@
 		statusEl.setAttribute( 'aria-live', 'polite' );
 
 		bar.appendChild( toggleBtn );
+		if ( saveBtn ) { bar.appendChild( saveBtn ); }
 		if ( undoBtn ) {
 			bar.appendChild( undoBtn );
 		}
 		bar.appendChild( statusEl );
 		document.body.appendChild( bar );
+		refreshStatus();
 
 		if ( ! hasEditableBlocks ) {
 			setStatus( i18n.noBlocks || 'No inline-editable text blocks were found on this page.' );
@@ -119,19 +156,37 @@
 			el.setAttribute( 'contenteditable', 'true' );
 			el.setAttribute( 'spellcheck', 'true' );
 			el.classList.add( 'frontpen-live' );
-			el._frontpenBaseline = el.innerHTML;
+			if ( typeof el._frontpenBaseline === 'undefined' ) { el._frontpenBaseline = el.innerHTML; }
+			el._frontpenAttributes = {};
+			[ 'role', 'aria-label', 'aria-multiline' ].forEach( function ( name ) {
+				el._frontpenAttributes[ name ] = el.getAttribute( name );
+			} );
+			el.setAttribute( 'role', 'textbox' );
+			el.setAttribute( 'aria-label', i18n.editableText || 'Editable text' );
+			el.setAttribute( 'aria-multiline', 'true' );
 			el.addEventListener( 'input', onInput );
 			el.addEventListener( 'blur', onBlur, true );
 			el.addEventListener( 'keydown', onKeydown );
+			el.addEventListener( 'compositionstart', onCompositionStart );
+			el.addEventListener( 'compositionend', onCompositionEnd );
 		} );
 
 		setStatus( ( i18n.regions || '%d text regions editable — click any text to edit.' ).replace( '%d', unlocked ) );
+		refreshStatus();
 	}
 
 	function stopEditing() {
-		// Flush anything still dirty before leaving edit mode.
-		dirtyEls.slice().forEach( saveElement );
+		if ( finishing || reverting ) { return; }
+		finishing = true;
+		refreshStatus();
+		saveAll().then( function ( clean ) {
+			finishing = false;
+			if ( clean ) { leaveEditing(); }
+			refreshStatus();
+		} );
+	}
 
+	function leaveEditing() {
 		editing = false;
 		document.body.classList.remove( 'frontpen-editing' );
 		toggleBtn.textContent = i18n.edit || 'Edit page';
@@ -142,7 +197,14 @@
 			el.removeEventListener( 'input', onInput );
 			el.removeEventListener( 'blur', onBlur, true );
 			el.removeEventListener( 'keydown', onKeydown );
+			el.removeEventListener( 'compositionstart', onCompositionStart );
+			el.removeEventListener( 'compositionend', onCompositionEnd );
+			Object.keys( el._frontpenAttributes || {} ).forEach( function ( name ) {
+				var value = el._frontpenAttributes[ name ];
+				if ( value === null ) { el.removeAttribute( name ); } else { el.setAttribute( name, value ); }
+			} );
 		} );
+		toggleBtn.focus();
 	}
 
 	/* ------------------------------------------------------------------ */
@@ -155,6 +217,7 @@
 		}
 		el.classList.add( 'frontpen-dirty' );
 		el.classList.remove( 'frontpen-saved' );
+		refreshStatus();
 	}
 
 	function clearDirty( el ) {
@@ -169,7 +232,7 @@
 		var el = e.currentTarget;
 		markDirty( el );
 
-		if ( cfg.autosave ) {
+		if ( cfg.autosave && ! el._frontpenComposing ) {
 			clearTimeout( el._frontpenTimer );
 			el._frontpenTimer = setTimeout( function () {
 				saveElement( el );
@@ -180,12 +243,13 @@
 	function onBlur( e ) {
 		var el = e.currentTarget;
 		clearTimeout( el._frontpenTimer );
-		if ( dirtyEls.indexOf( el ) !== -1 ) {
+		if ( cfg.autosave && ! el._frontpenComposing && dirtyEls.indexOf( el ) !== -1 ) {
 			saveElement( el );
 		}
 	}
 
 	function onKeydown( e ) {
+		if ( e.isComposing || e.currentTarget._frontpenComposing ) { return; }
 		// Enter must not create a new paragraph or list item outside the block;
 		// Shift+Enter remains available for an inline <br>.
 		if ( e.key === 'Enter' && ! e.shiftKey ) {
@@ -194,7 +258,7 @@
 		// Ctrl/Cmd+S saves immediately.
 		if ( ( e.ctrlKey || e.metaKey ) && e.key.toLowerCase() === 's' ) {
 			e.preventDefault();
-			saveElement( e.currentTarget );
+			saveAll();
 		}
 		if ( e.key === 'Escape' ) {
 			e.preventDefault();
@@ -203,23 +267,42 @@
 		}
 	}
 
+	function onCompositionStart( e ) {
+		e.currentTarget._frontpenComposing = true;
+		clearTimeout( e.currentTarget._frontpenTimer );
+	}
+
+	function onCompositionEnd( e ) {
+		e.currentTarget._frontpenComposing = false;
+		onInput( e );
+	}
+
 	/* ------------------------------------------------------------------ */
 	/* Persistence                                                         */
 	/* ------------------------------------------------------------------ */
 
 	function saveElement( el ) {
 		clearTimeout( el._frontpenTimer );
+		if ( reverting || el._frontpenComposing ) { return Promise.resolve(); }
 
-		if ( dirtyEls.indexOf( el ) === -1 || el._frontpenQueued ) {
+		if ( el._frontpenQueued ) { return el._frontpenTask; }
+		if ( dirtyEls.indexOf( el ) === -1 ) {
 			return Promise.resolve();
 		}
 
 		var content = el.innerHTML;
 		var original = el._frontpenBaseline;
+		if ( content === original ) {
+			el._frontpenError = null;
+			clearDirty( el );
+			refreshStatus();
+			return Promise.resolve();
+		}
 		var saved = false;
 		el._frontpenQueued = true;
 		pending++;
-		setStatus( i18n.saving || 'Saving…' );
+		el._frontpenError = null;
+		refreshStatus();
 
 		var data = {
 			post_id: cfg.postId,
@@ -249,20 +332,20 @@
 		var task = saveQueue.then( request, request ).then( function ( response ) {
 			var storedContent = response && typeof response.content === 'string' ? response.content : content;
 			saved = true;
+			hasSaved = true;
 			el._frontpenBaseline = storedContent;
 
 			// Do not mark newer keystrokes as saved with an older request.
 			if ( el.innerHTML === content ) {
-				el.innerHTML = storedContent;
+				if ( el.innerHTML !== storedContent ) { el.innerHTML = storedContent; }
 				clearDirty( el );
 				el.classList.add( 'frontpen-saved' );
 			}
-			setStatus( i18n.saved || 'Saved', 'ok' );
 		} ).catch( function ( err ) {
 			if ( err && ( err.code === 'frontpen_conflict' || err.code === 'frontpen_not_found' ) ) {
-				setStatus( i18n.conflict || 'Content changed — please reload.', 'error' );
+				el._frontpenError = i18n.conflict || 'Content changed — copy your edits before reloading.';
 			} else {
-				setStatus( ( err && err.message ) || i18n.saveFailed || 'Save failed', 'error' );
+				el._frontpenError = ( err && err.message ) || i18n.saveFailed || 'Save failed. Use Save changes to retry.';
 			}
 		} ).finally( function () {
 			el._frontpenSaving = false;
@@ -272,19 +355,26 @@
 			if ( saved && dirtyEls.indexOf( el ) !== -1 && el.innerHTML !== content ) {
 				saveElement( el );
 			}
+			refreshStatus();
 		} );
 
 		// Keep later saves moving even when one request fails.
 		saveQueue = task.catch( function () {} );
+		el._frontpenTask = task;
 		return task;
 	}
 
 	function undoLast() {
+		if ( reverting || ! hasSaved ) { return; }
 		if ( dirtyEls.length > 0 || pending > 0 ) {
 			setStatus( i18n.unsaved || 'You have unsaved changes.', 'error' );
 			return;
 		}
-		setStatus( i18n.saving || 'Saving…' );
+		reverting = true;
+		editableEls().forEach( function ( el ) {
+			if ( el.getAttribute( 'contenteditable' ) === 'true' ) { el.setAttribute( 'contenteditable', 'false' ); }
+		} );
+		refreshStatus();
 		apiFetch( {
 			url: cfg.restUrl + '/revert',
 			method: 'POST',
@@ -295,10 +385,19 @@
 			window.location.reload();
 		} ).catch( function ( err ) {
 			if ( err && err.code === 'frontpen_no_revision' ) {
+				hasSaved = false;
 				setStatus( i18n.nothingToUndo || 'Nothing to undo yet.', 'error' );
 			} else {
 				setStatus( ( err && err.message ) || i18n.saveFailed || 'Save failed', 'error' );
 			}
+			reverting = false;
+			if ( editing ) {
+				editableEls().forEach( function ( el ) {
+					if ( el.getAttribute( 'data-frontpen-locked' ) !== '1' ) { el.setAttribute( 'contenteditable', 'true' ); }
+				} );
+			}
+			toggleBtn.disabled = false;
+			undoBtn.disabled = ! hasSaved;
 		} );
 	}
 
@@ -307,7 +406,7 @@
 	/* ------------------------------------------------------------------ */
 
 	function onBeforeUnload( e ) {
-		if ( dirtyEls.length > 0 || pending > 0 ) {
+		if ( dirtyEls.length > 0 || pending > 0 || reverting ) {
 			e.preventDefault();
 			e.returnValue = i18n.unsaved || 'You have unsaved changes.';
 			return e.returnValue;
@@ -319,7 +418,7 @@
 	/* ------------------------------------------------------------------ */
 
 	function init() {
-		var hasEditableBlocks = editableEls().length > 0;
+		var hasEditableBlocks = editableEls().some( function ( el ) { return el.getAttribute( 'data-frontpen-locked' ) !== '1'; } );
 		if ( ! hasEditableBlocks && ! cfg.showFallback ) {
 			return;
 		}

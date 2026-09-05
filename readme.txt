@@ -4,7 +4,7 @@ Tags: front-end editing, inline editing, content team, editor, block editor
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,8 @@ It is built for **content teams and copywriters** who just need to correct wordi
 * **Block markup preserved** — attributes, classes and layout survive every save.
 * **Native revisions** — each edit is a WordPress revision, plus a one-click "Undo last save".
 * **Autosave** a moment after typing stops (configurable, or turn it off).
+* **Save changes button** with clear pending and failed-save feedback. Done waits until your edits are saved successfully.
+* **Manual saving** when autosave is disabled: use Save changes, Ctrl/Cmd+S, or Done.
 * **Unsaved-changes guard** warns before you navigate away with pending edits.
 * **Edit-mode toolbar** — a small floating bar toggles editing on and off, so normal browsing is never disrupted.
 * **Reliable front-page control** — authorized editors get an edit option on normal posts/pages; pages without supported blocks link to the standard WordPress editor instead of failing silently.
@@ -51,6 +53,16 @@ A user must (1) be logged in, (2) pass the access rules in the settings, and (3)
 4. Visit any post or page you can edit and click **Edit page** in the floating toolbar.
 
 == Frequently Asked Questions ==
+
+= How do I save my changes? =
+
+Autosave is enabled by default. You can also click Save changes or press Ctrl/Cmd+S inside a text region to save all pending changes. Done saves and exits only after every change succeeds. If saving fails, your text stays editable; use Save changes to retry. If another editor changed the content, copy your unsaved text before reloading.
+
+With autosave disabled in Settings → Front-End Editor, clicking away from a text region does not save it. Use Save changes, Ctrl/Cmd+S, or Done explicitly. Changes to published content go live as soon as they are saved.
+
+= How does Undo last save work? =
+
+After a successful save in the current page session, Undo last save restores the previous differing WordPress revision and reloads the page. It is disabled while changes are pending. Revisions must be enabled for the post type. When several regions have been saved, undo restores only the last saved revision, not the entire editing session.
 
 = Which blocks can be edited? =
 
@@ -91,6 +103,15 @@ Before writing, the server checks that the block still contains the text the edi
 3. The settings screen: editable blocks, roles and per-user access.
 
 == Changelog ==
+
+= 1.4.0 =
+* Add a visible Save changes button and predictable manual-save behavior.
+* Keep edit mode open until Done successfully saves all pending changes.
+* Preserve failed-save messages when another region saves successfully.
+* Preserve the cursor when a save response does not change the text markup.
+* Prevent edits and repeated undo requests while a revision is being restored.
+* Improve keyboard and input-method support, accessible edit states, and touch targets.
+* Add plain-language block names and getting-started instructions.
 
 = 1.3.0 =
 * Text nested inside wrapper elements is now editable — e.g. a paragraph inside a list item, the structure produced by many HTML exporters and AI tools.

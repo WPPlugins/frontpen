@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Frontpen – Front-End Editor
  * Description:       Let your content team edit paragraphs, headings and lists directly on the live page. Click, type, save — block markup is preserved and every change is a native revision. No page builder, no build step.
- * Version:           1.3.0
+ * Version:           1.4.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Gopal Bogati
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FRONTPEN_VERSION', '1.3.0' );
+define( 'FRONTPEN_VERSION', '1.4.0' );
 define( 'FRONTPEN_FILE', __FILE__ );
 define( 'FRONTPEN_PATH', plugin_dir_path( __FILE__ ) );
 define( 'FRONTPEN_URL', plugin_dir_url( __FILE__ ) );

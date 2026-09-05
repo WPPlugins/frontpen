@@ -150,9 +150,21 @@ class Frontpen_Settings {
 		$settings  = self::all();
 		$supported = Frontpen_Helpers::supported_blocks();
 		$roles     = wp_roles()->roles;
+		$labels    = array(
+			'core/paragraph' => __( 'Paragraphs', 'frontpen' ),
+			'core/heading'   => __( 'Headings', 'frontpen' ),
+			'core/list-item' => __( 'List items', 'frontpen' ),
+		);
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'Frontpen', 'frontpen' ); ?></h1>
+			<h2><?php echo esc_html__( 'Start editing in three steps', 'frontpen' ); ?></h2>
+			<ol>
+				<li><?php echo esc_html__( 'While logged in, visit a post or page you can edit.', 'frontpen' ); ?></li>
+				<li><?php echo esc_html__( 'Click Edit page, then click an outlined text region and type.', 'frontpen' ); ?></li>
+				<li><?php echo esc_html__( 'Click Save changes, or Done to save and finish. Wait for Saved before leaving.', 'frontpen' ); ?></li>
+			</ol>
+			<p><?php echo esc_html__( 'Changes to published pages go live immediately. Frontpen edits supported post content; page-builder fields and theme text may require the standard WordPress editor.', 'frontpen' ); ?></p>
 			<p><?php echo esc_html__( 'Choose which blocks and which roles can edit content directly on the live site.', 'frontpen' ); ?></p>
 
 			<form method="post" action="options.php">
@@ -169,7 +181,7 @@ class Frontpen_Settings {
 											name="<?php echo esc_attr( self::OPTION ); ?>[enabled_blocks][]"
 											value="<?php echo esc_attr( $name ); ?>"
 											<?php checked( in_array( $name, (array) $settings['enabled_blocks'], true ) ); ?> />
-										<?php echo esc_html( $name ); ?>
+									<?php echo esc_html( isset( $labels[ $name ] ) ? $labels[ $name ] : $name ); ?>
 									</label>
 								<?php endforeach; ?>
 							</fieldset>
@@ -231,6 +243,7 @@ class Frontpen_Settings {
 									<?php checked( ! empty( $settings['autosave'] ) ); ?> />
 								<?php echo esc_html__( 'Save automatically a moment after the editor stops typing', 'frontpen' ); ?>
 							</label>
+							<p class="description"><?php echo esc_html__( 'When disabled, changes are saved only with Save changes, Ctrl/Cmd+S, or Done. Clicking away from text does not save it.', 'frontpen' ); ?></p>
 							<p style="margin-top:8px;">
 								<label>
 									<?php echo esc_html__( 'Delay (ms):', 'frontpen' ); ?>
