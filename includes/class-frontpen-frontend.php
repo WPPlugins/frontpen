@@ -227,10 +227,11 @@ class Frontpen_Frontend {
 					}
 
 					$attrs = sprintf(
-						' data-frontpen-editable="1" data-frontpen-mode="classic" data-frontpen-index="%d" data-frontpen-source="%d" data-frontpen-tag="%s" data-frontpen-block="frontpen/classic" data-frontpen-locked="0"',
+						' data-frontpen-editable="1" data-frontpen-mode="classic" data-frontpen-index="%d" data-frontpen-source="%d" data-frontpen-tag="%s" data-frontpen-block="frontpen/classic" data-frontpen-locked="0" data-frontpen-hash="%s"',
 						$index++,
 						$source,
-						esc_attr( $tag )
+						esc_attr( $tag ),
+						esc_attr( hash( 'sha256', $candidates[ $tag ][ $source ]['inner'] ) )
 					);
 
 					return substr( $open, 0, -1 ) . $attrs . '>' . $inner . $m[4];
@@ -276,6 +277,7 @@ class Frontpen_Frontend {
 
 		$processor->set_attribute( 'data-frontpen-editable', '1' );
 		$processor->set_attribute( 'data-frontpen-index', (string) $index );
+		$processor->set_attribute( 'data-frontpen-hash', hash( 'sha256', $block['innerHTML'] ) );
 		$processor->set_attribute( 'data-frontpen-block', $block['blockName'] );
 		$processor->set_attribute( 'data-frontpen-tag', $tag );
 		$processor->set_attribute( 'data-frontpen-locked', $locked ? '1' : '0' );
@@ -319,9 +321,17 @@ class Frontpen_Frontend {
 		);
 
 		wp_enqueue_script(
+			'frontpen-links',
+			FRONTPEN_URL . 'assets/js/frontpen-links.js',
+			array( 'wp-api-fetch' ),
+			FRONTPEN_VERSION,
+			array( 'in_footer' => true, 'strategy' => 'defer' )
+		);
+
+		wp_enqueue_script(
 			'frontpen-editor',
 			FRONTPEN_URL . 'assets/js/frontpen-editor.js',
-			array( 'wp-api-fetch' ),
+			array( 'wp-api-fetch', 'frontpen-links' ),
 			FRONTPEN_VERSION,
 			array(
 				'in_footer' => true,
@@ -341,6 +351,24 @@ class Frontpen_Frontend {
 				'autosave'      => (int) Frontpen_Settings::get( 'autosave' ),
 				'autosaveDelay' => (int) Frontpen_Settings::get( 'autosave_delay' ),
 				'i18n'          => array(
+					'link'          => __( 'Insert/edit link', 'frontpen' ),
+					'selectLinkText'=> __( 'Select the words to link, or click an existing link.', 'frontpen' ),
+					'linkSelection' => __( 'Select text within one region without crossing an existing link.', 'frontpen' ),
+					'linkHelp'      => __( 'Use descriptive link text so readers know where the link leads.', 'frontpen' ),
+					'linkUrl'       => __( 'Link URL', 'frontpen' ),
+					'linkSearch'    => __( 'Or search published posts and pages', 'frontpen' ),
+					'linkNewTab'    => __( 'Open in a new tab', 'frontpen' ),
+					'linkSponsored' => __( 'Sponsored or paid link', 'frontpen' ),
+					'linkNofollow'  => __( 'Mark as nofollow', 'frontpen' ),
+					'linkChanged'   => __( 'The text changed while this dialog was open. Cancel and select it again.', 'frontpen' ),
+					'applyLink'     => __( 'Apply link', 'frontpen' ),
+					'removeLink'    => __( 'Remove link', 'frontpen' ),
+					'cancel'        => __( 'Cancel', 'frontpen' ),
+					'invalidLink'   => __( 'Enter an http(s), mailto, tel, relative, or #anchor URL.', 'frontpen' ),
+					'searching'     => __( 'Searching…', 'frontpen' ),
+					'chooseLink'    => __( 'Choose a page to use its URL.', 'frontpen' ),
+					'noLinkResults' => __( 'No matching published posts or pages.', 'frontpen' ),
+					'searchFailed'  => __( 'Search is unavailable. You can paste the URL above.', 'frontpen' ),
 					'save'         => __( 'Save changes', 'frontpen' ),
 					'editableText' => __( 'Editable text', 'frontpen' ),
 					'edit'         => __( 'Edit page', 'frontpen' ),

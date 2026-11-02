@@ -164,6 +164,7 @@ class Frontpen_Settings {
 				<li><?php echo esc_html__( 'Click Edit page, then click an outlined text region and type.', 'frontpen' ); ?></li>
 				<li><?php echo esc_html__( 'Click Save changes, or Done to save and finish. Wait for Saved before leaving.', 'frontpen' ); ?></li>
 			</ol>
+			<p><?php echo esc_html__( 'To add a link, select words and click Insert/edit link, or press Ctrl/Cmd+K. Search published posts and pages or paste a URL. Click an existing link in edit mode to update or remove it.', 'frontpen' ); ?></p>
 			<p><?php echo esc_html__( 'Changes to published pages go live immediately. Frontpen edits supported post content; page-builder fields and theme text may require the standard WordPress editor.', 'frontpen' ); ?></p>
 			<p><?php echo esc_html__( 'Choose which blocks and which roles can edit content directly on the live site.', 'frontpen' ); ?></p>
 

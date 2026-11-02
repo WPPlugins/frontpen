@@ -43,6 +43,7 @@ class Frontpen_REST {
 					'index'      => array( 'required' => true, 'type' => 'integer', 'minimum' => 0 ),
 					'block_name' => array( 'required' => true, 'type' => 'string' ),
 					'original'   => array( 'required' => false, 'type' => 'string' ),
+					'source_hash'=> array( 'required' => false, 'type' => 'string', 'default' => '' ),
 					'content'    => array( 'required' => true, 'type' => 'string' ),
 					'mode'       => array( 'required' => false, 'type' => 'string', 'enum' => array( 'block', 'classic' ), 'default' => 'block' ),
 					'tag'        => array( 'required' => false, 'type' => 'string' ),
@@ -129,6 +130,10 @@ class Frontpen_REST {
 		}
 
 		$block =& $target['block'];
+		$source_hash = (string) $request->get_param( 'source_hash' );
+		if ( '' !== $source_hash && ! hash_equals( hash( 'sha256', $block['innerHTML'] ), $source_hash ) ) {
+			return new WP_Error( 'frontpen_conflict', __( 'This content changed on the server. Please reload.', 'frontpen' ), array( 'status' => 409 ) );
+		}
 
 		if ( $block['blockName'] !== $block_name
 			|| Frontpen_Locks::is_block_locked( $block )
@@ -188,6 +193,7 @@ class Frontpen_REST {
 				'saved'   => true,
 				'index'   => $index,
 				'content' => $content,
+				'source_hash' => hash( 'sha256', $new_html ),
 			),
 			200
 		);
@@ -223,6 +229,10 @@ class Frontpen_REST {
 		}
 
 		$candidate = $candidates[ $source ];
+		$source_hash = (string) $request->get_param( 'source_hash' );
+		if ( '' !== $source_hash && ! hash_equals( hash( 'sha256', $candidate['inner'] ), $source_hash ) ) {
+			return new WP_Error( 'frontpen_conflict', __( 'This content changed on the server. Please reload.', 'frontpen' ), array( 'status' => 409 ) );
+		}
 
 		// Optimistic-concurrency guard, same contract as block saves. Classic
 		// saves always require it: without a match we cannot prove the source
@@ -257,6 +267,7 @@ class Frontpen_REST {
 				'saved'   => true,
 				'index'   => (int) $request->get_param( 'index' ),
 				'content' => $content,
+				'source_hash' => hash( 'sha256', $content ),
 			),
 			200
 		);

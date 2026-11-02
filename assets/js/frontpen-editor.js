@@ -29,8 +29,10 @@
 	var finishing = false;
 	var reverting = false;
 	var hasSaved = false;
+	var links = null;
 
 	function refreshStatus() {
+		if ( links ) { links.update( editing ); }
 		var failed = dirtyEls.filter( function ( el ) { return el._frontpenError; } );
 		if ( saveBtn ) {
 			saveBtn.hidden = ! editing;
@@ -103,6 +105,19 @@
 		}
 		bar.appendChild( statusEl );
 		document.body.appendChild( bar );
+		if ( hasEditableBlocks && window.FrontpenLinks ) {
+			links = window.FrontpenLinks( {
+				config: cfg,
+				toolbar: bar,
+				canEdit: function () { return editing && ! pending && ! finishing && ! reverting; },
+				status: setStatus,
+				onClose: function () {
+					if ( cfg.autosave ) {
+						setTimeout( function () { dirtyEls.slice().forEach( saveElement ); }, 0 );
+					}
+				}
+			} );
+		}
 		refreshStatus();
 
 		if ( ! hasEditableBlocks ) {
@@ -176,6 +191,7 @@
 	}
 
 	function stopEditing() {
+		if ( links && links.isOpen() ) { return; }
 		if ( finishing || reverting ) { return; }
 		finishing = true;
 		refreshStatus();
@@ -283,6 +299,7 @@
 
 	function saveElement( el ) {
 		clearTimeout( el._frontpenTimer );
+		if ( links && links.isOpen() ) { return Promise.resolve(); }
 		if ( reverting || el._frontpenComposing ) { return Promise.resolve(); }
 
 		if ( el._frontpenQueued ) { return el._frontpenTask; }
@@ -309,6 +326,7 @@
 			index: parseInt( el.getAttribute( 'data-frontpen-index' ), 10 ),
 			block_name: el.getAttribute( 'data-frontpen-block' ),
 			original: original,
+			source_hash: el.getAttribute( 'data-frontpen-hash' ) || '',
 			content: content
 		};
 
@@ -334,6 +352,7 @@
 			saved = true;
 			hasSaved = true;
 			el._frontpenBaseline = storedContent;
+			if ( response && response.source_hash ) { el.setAttribute( 'data-frontpen-hash', response.source_hash ); }
 
 			// Do not mark newer keystrokes as saved with an older request.
 			if ( el.innerHTML === content ) {

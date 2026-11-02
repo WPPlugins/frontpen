@@ -1,158 +1,167 @@
-=== Frontpen – Front-End Editor ===
+=== Frontpen – Front-End Text Editor & Internal Links ===
 Contributors: gopalbogati
-Tags: front-end editing, inline editing, content team, editor, block editor
+Tags: front-end editing, inline editor, internal links, content editing, block editor
 Requires at least: 6.4
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Edit copy directly on the live page. Click, type, save — block markup is preserved and every change is a native revision.
+Edit WordPress text and links on the front end. Find internal pages, update copy, and save changes without opening the block editor.
 
 == Description ==
 
-Frontpen lets logged-in editors update paragraphs, headings and list items **on the front end of the site**, without opening the block editor. Click a piece of text, type your change, and it saves — the surrounding block markup, attributes and layout are left untouched.
+**Frontpen is a front-end text editor for WordPress** that helps site owners and content teams make everyday updates directly on a post or page. Correct a typo, refresh an outdated sentence, or add a relevant internal link while viewing your content.
 
-It is built for **content teams and copywriters** who just need to correct wording, not rebuild pages.
+https://www.youtube.com/watch?v=1JjUWhxn5SM
 
-= How it works =
+Click **Edit page**, select an outlined text region, and make your changes. Use **Save changes**, or enable autosave. Frontpen supports paragraphs, headings and list items in the block editor, plus supported classic HTML content.
 
-* Editable blocks are marked up as they render, using a post-order index that the server reproduces exactly. This means editing works even for blocks nested inside Group, Columns or Cover blocks.
-* Classic (non-block) posts work too: each rendered paragraph, heading, list item, table cell or caption is matched back to the identical element in the stored content, and only that element's text is replaced on save. Text nested inside wrappers (such as a paragraph inside a list item, common in exported or AI-generated HTML) is found as well. Elements the server cannot verifiably match — theme or shortcode output, anything containing an image — are left alone rather than risk changing the design.
-* Saves go through a dedicated REST endpoint that re-parses and re-serialises the post's blocks server-side, so nothing about the block structure is lost.
-* Every save is a standard WordPress revision, so you get a full history and can roll back at any time.
+= New: edit links and find internal pages =
 
-= Features =
+Select words and click **Insert/edit link**, or use **Ctrl/Cmd+K**. Paste a URL or search your site's published posts and pages. Click an existing link in edit mode to change its destination or remove the link while keeping its text.
 
-* **Inline editing** of paragraphs, headings and list items on the live page.
-* **Classic content support** — posts written as plain HTML (classic editor, imported or programmatic content) are just as editable as block posts.
-* **Block markup preserved** — attributes, classes and layout survive every save.
-* **Native revisions** — each edit is a WordPress revision, plus a one-click "Undo last save".
-* **Autosave** a moment after typing stops (configurable, or turn it off).
-* **Save changes button** with clear pending and failed-save feedback. Done waits until your edits are saved successfully.
-* **Manual saving** when autosave is disabled: use Save changes, Ctrl/Cmd+S, or Done.
-* **Unsaved-changes guard** warns before you navigate away with pending edits.
-* **Edit-mode toolbar** — a small floating bar toggles editing on and off, so normal browsing is never disrupted.
-* **Reliable front-page control** — authorized editors get an edit option on normal posts/pages; pages without supported blocks link to the standard WordPress editor instead of failing silently.
-* **Safe rapid editing** — saves are queued to prevent simultaneous block updates from overwriting one another.
-* **Role and per-user controls** — choose which roles may edit, always-allow specific users regardless of role, or block specific users entirely.
-* **Locking** — lock a whole post from the editor screen, or exclude a single block by adding the `frontpen-no-edit` CSS class.
-* **Security first** — every capability, lock and block type is re-checked on the server; the browser is never trusted.
-* **No build step, no page builder** — plain PHP, CSS and JavaScript.
+* Search published posts and pages without switching to another tab.
+* Add internal links using normal HTML anchors with href attributes.
+* Update old destinations, email links, phone links and section anchors.
+* Choose whether a link opens in a new tab.
+* Mark paid links as sponsored, or use nofollow when appropriate.
+* Keep the existing inline formatting when inserting or removing a link.
 
-= Who can edit =
+Link search uses your own WordPress REST API. No external search service, account or API key is needed.
 
-A user must (1) be logged in, (2) pass the access rules in the settings, and (3) already have permission to edit that specific post. The access rules combine roles with per-user lists: a blocked user can never edit, an always-allowed user may edit even if their role is not ticked, and everyone else follows the role list. Administrators can never be blocked. Visitors never see the editor or its markup.
+= Everyday ways to use Frontpen =
+
+* **Refresh older articles:** update dates, wording and links to newer resources.
+* **Maintain service pages:** correct contact details or point readers to a related service.
+* **Add internal links:** select descriptive words and find a relevant post or page.
+* **Fix an outdated link:** change the URL directly in the text where readers see it.
+* **Review copy with a client:** make small wording changes while viewing the page layout.
+
+= Editing controls that keep you informed =
+
+* A visible **Save changes** button, autosave, and Ctrl/Cmd+S.
+* **Done** waits for successful saves before leaving edit mode.
+* Failed saves stay visible and keep your unsaved text available.
+* A navigation warning when changes have not been saved.
+* **Undo last save**, using WordPress revisions when available.
+* Source checks that detect changes to text, formatting and link URLs in current editor sessions.
+* Keyboard-accessible link controls and larger touch targets.
+
+= Content and access controls =
+
+Frontpen updates supported text content while preserving its surrounding block markup and layout attributes. It can edit text nested inside Groups and Columns when the text block itself is supported.
+
+Classic HTML support includes paragraphs, headings, list items, table cells, captions and definition lists when the rendered element can be matched to stored content.
+
+Only logged-in users who already have permission to edit a post can use Frontpen. Settings let administrators choose allowed roles, allow individual users, or block individual users. Per-user rules never grant WordPress editing capabilities the user does not already have.
+
+Lock a whole post from the edit screen, or add the CSS class **frontpen-no-edit** to an individual block. The server checks permissions, locks and allowed content before saving.
+
+= What Frontpen does not edit =
+
+Frontpen is for supported post content. It does not edit theme templates, menus, custom fields, page-builder widgets, WooCommerce prices, or product metadata. Unsupported posts and pages offer a link to the standard WordPress editor. It does not replace an SEO metadata plugin or promise higher rankings.
 
 == Installation ==
 
-1. Upload the `frontpen` folder to `/wp-content/plugins/`, or install it from the Plugins screen.
-2. Activate the plugin.
-3. Go to **Settings → Front-End Editor** to choose editable block types and allowed roles.
-4. Visit any post or page you can edit and click **Edit page** in the floating toolbar.
+1. Install and activate **Frontpen** from Plugins → Add New, or upload the plugin ZIP.
+2. Visit **Settings → Front-End Editor** to choose roles, editable blocks and autosave behavior.
+3. While logged in, open a post or page you can edit and click **Edit page**.
+4. Edit text, or select words and click **Insert/edit link**.
+5. Click **Save changes** or **Done**, and wait for confirmation.
+
+Changes to published posts and pages go live when saved.
 
 == Frequently Asked Questions ==
 
-= How do I save my changes? =
+= Can I edit WordPress text without opening the block editor? =
 
-Autosave is enabled by default. You can also click Save changes or press Ctrl/Cmd+S inside a text region to save all pending changes. Done saves and exits only after every change succeeds. If saving fails, your text stays editable; use Save changes to retry. If another editor changed the content, copy your unsaved text before reloading.
+Yes. Supported paragraphs, headings and list items can be edited directly on the front end. Classic content also works when Frontpen can safely match the text to its stored HTML.
 
-With autosave disabled in Settings → Front-End Editor, clicking away from a text region does not save it. Use Save changes, Ctrl/Cmd+S, or Done explicitly. Changes to published content go live as soon as they are saved.
+= How do I add an internal link? =
 
-= How does Undo last save work? =
+Select words inside one editable region and click Insert/edit link, or press Ctrl/Cmd+K. Search for a published post or page, select the result, then click Apply link. Save changes if autosave is disabled.
 
-After a successful save in the current page session, Undo last save restores the previous differing WordPress revision and reloads the page. It is disabled while changes are pending. Revisions must be enabled for the post type. When several regions have been saved, undo restores only the last saved revision, not the entire editing session.
+= How do I edit or remove an existing link? =
 
-= Which blocks can be edited? =
+Enter edit mode and click the link. Change its URL and click Apply link, or choose Remove link to keep the text without the hyperlink. Links work normally outside edit mode.
 
-Text blocks: paragraphs, headings and list items — both as Gutenberg blocks and as plain HTML elements in classic (non-block) content. In classic content, table cells, figure captions and definition lists are editable too. Layout and media blocks are intentionally left alone so the page structure stays intact.
+= Does this help with SEO? =
 
-= Can I format text while editing? =
+Frontpen makes manual internal linking and content updates easier. It saves standard HTML links and offers sponsored and nofollow controls. Choose relevant destinations and descriptive link text. Frontpen does not generate SEO titles, meta descriptions, sitemaps or automated link suggestions, and does not guarantee rankings.
 
-Yes — the standard shortcuts work inside an editable region: Ctrl/Cmd+B for bold, Ctrl/Cmd+I for italic, Shift+Enter for a line break. Anything outside the safe inline tag set is stripped on save.
+= What can link search find? =
+
+Published posts and pages exposed through the site's WordPress REST API. It is a site-content search, not a web search or broken-link scanner. If search is unavailable, paste the destination URL instead.
+
+= Does it work with Yoast SEO or Rank Math? =
+
+Frontpen edits post content rather than SEO-plugin metadata. It does not add competing title tags, meta descriptions or sitemaps. No dedicated integration with those plugins is included; test your site's combination on staging.
+
+= How do manual saving and autosave differ? =
+
+Autosave saves after typing pauses and when leaving a text region. With autosave disabled, use Save changes, Ctrl/Cmd+S inside a region, or Done. Clicking away from the text does not save in manual mode.
+
+= What if a save fails or another editor changes the page? =
+
+Your unsaved text remains on the page. Retry a connection failure with Save changes. When Frontpen reports a conflict, copy your unsaved text before reloading. Conflict checks reduce accidental overwrites but are not a shared real-time editor or an exclusive post lock.
+
+= Can I undo an edit? =
+
+After a successful save in the current page session, Undo last save restores the previous differing WordPress revision and reloads the page. Revisions must be enabled. Each region saves separately, so Undo restores the last revision, not an entire multi-region session.
 
 = Can visitors see the editor? =
 
-No. The editing UI and its markup are only added for logged-in users who are allowed to edit the post.
+No. Frontpen loads its editing assets and controls only for permitted logged-in editors on supported content.
 
-= Why does the button say "Open editor" instead of "Edit page"? =
+= Can I format text? =
 
-Inline editing works on Gutenberg text blocks and on plain HTML elements in classic content. If a page's visible text comes from somewhere else — a page builder, shortcodes, theme templates or custom fields — Frontpen cannot verify that editing it is safe, so it keeps the edit option visible and links to the standard WordPress editor instead.
-
-= Why is there no Frontpen button on a WooCommerce product? =
-
-WooCommerce product screens commonly render titles, prices and summaries from product fields and templates rather than Gutenberg post content. Frontpen stays hidden when it cannot safely edit those fields. A product description built with supported Gutenberg blocks can still use inline editing.
-
-= How do I stop a specific block from being edited? =
-
-Add the CSS class `frontpen-no-edit` to the block in the block editor (Advanced → Additional CSS class(es)). To lock an entire post, tick "Lock this content from front-end editing" in the Front-End Editing box on the edit screen.
-
-= Does it work with custom post types? =
-
-Yes, for any public post type whose content is built from supported blocks.
-
-= What happens if two people edit at once? =
-
-Before writing, the server checks that the block still contains the text the editor started from. If it changed, the save is refused and you are asked to reload, so no one's work is silently overwritten.
+Ctrl/Cmd+B and Ctrl/Cmd+I provide the browser's bold and italic commands, and Shift+Enter inserts a line break. Frontpen sanitizes saved content to supported inline markup. Link editing preserves existing inline formatting.
 
 == Screenshots ==
 
 1. The floating edit-mode toolbar on a live page.
-2. Edit mode: paragraphs, headings and list items are click-to-edit, and the toolbar counts the editable regions.
-3. The settings screen: editable blocks, roles and per-user access.
+2. Edit mode with outlined text regions.
+3. Settings for supported blocks, roles and per-user access.
+4. Insert/edit link dialog with search for published posts and pages.
 
 == Changelog ==
 
+= 1.5.0 =
+* Add an inline link editor: insert, update or remove links without leaving the page.
+* Search published posts and pages to choose internal link destinations.
+* Add new-tab, sponsored and nofollow link controls.
+* Add Ctrl/Cmd+K, labeled dialog fields and keyboard focus handling.
+* Validate link URLs and preserve selected inline formatting.
+* Detect URL-only and formatting changes with source fingerprints.
+* Update documentation with everyday workflows and clear feature boundaries.
+
 = 1.4.0 =
-* Add a visible Save changes button and predictable manual-save behavior.
-* Keep edit mode open until Done successfully saves all pending changes.
-* Preserve failed-save messages when another region saves successfully.
-* Preserve the cursor when a save response does not change the text markup.
-* Prevent edits and repeated undo requests while a revision is being restored.
-* Improve keyboard and input-method support, accessible edit states, and touch targets.
-* Add plain-language block names and getting-started instructions.
+* Add Save changes and predictable manual saving.
+* Keep editing open until Done saves all pending changes successfully.
+* Preserve save errors across multiple regions and avoid unnecessary cursor resets.
+* Guard undo requests; improve keyboard, input-method and touch support.
+* Add plain-language settings and setup instructions.
 
 = 1.3.0 =
-* Text nested inside wrapper elements is now editable — e.g. a paragraph inside a list item, the structure produced by many HTML exporters and AI tools.
-* Classic content now also supports table cells, figure captions and definition lists.
-* Per-user access control: always-allow specific users regardless of role, or block specific users entirely (administrators can never be blocked).
-* The toolbar reports how many text regions are editable when entering edit mode.
+* Support nested classic text, table cells, captions and definition lists.
+* Add per-user access controls and an editable-region count.
 
 = 1.2.0 =
-* Inline editing now works on classic (non-block) content: plain-HTML paragraphs, headings and list items are matched back to the stored content and edited in place.
-* Elements that cannot be verifiably matched — page-builder or shortcode output, nested lists, elements containing images or media — are never made editable, so the design cannot be broken.
-* Classic saves reuse the same conflict detection, sanitisation, revisions and undo as block saves.
+* Add classic HTML editing with source matching, sanitization and conflict checks.
 
 = 1.1.1 =
-* Hide the no-block fallback on unsupported WooCommerce products and other custom post types.
-* Keep inline editing available when a custom post type actually contains supported Gutenberg blocks.
-* Avoid loading editor assets on unsupported custom post types with no editable content.
+* Hide unsupported WooCommerce fallback controls and avoid unnecessary editor assets.
 
 = 1.1.0 =
-* Keep an edit control visible to authorized users when a page has no supported inline-editable blocks.
-* Improve front-page detection by removing an unnecessary main-query restriction.
-* Queue rapid saves and preserve edits typed while an earlier save is running.
-* Use the WordPress HTML API for safer block annotation.
-* Defer the front-end script, cache block settings per request, and add a Plugins-screen settings shortcut.
-* Strengthen conflict detection and prevent nested blocks from being flattened by inline editing.
+* Improve front-page detection, queued saves and safe block annotation.
+* Add the Plugins-screen settings shortcut.
 
 = 1.0.0 =
 * Initial release.
 
 == Upgrade Notice ==
 
-= 1.3.0 =
-Makes nested text (list bullets, table cells, captions) editable and adds per-user access control.
-
-= 1.2.0 =
-Adds inline editing for classic (non-block) posts — plain HTML content is now editable on the live page.
-
-= 1.1.1 =
-Removes the confusing Frontpen fallback notice from unsupported WooCommerce product pages.
-
-= 1.1.0 =
-Fixes missing front-page edit controls and makes rapid inline saving safer and faster.
-
-= 1.0.0 =
-Initial release.
+= 1.5.0 =
+Adds inline link editing and internal-page search. Reload any open editing tabs after updating to use the new controls and source checks.
