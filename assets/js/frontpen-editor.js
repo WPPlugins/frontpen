@@ -103,7 +103,82 @@
 		if ( undoBtn ) {
 			bar.appendChild( undoBtn );
 		}
-		bar.appendChild( statusEl );
+		        if (hasEditableBlocks) {
+            var review=document.createElement('button');
+            review.className='frontpen-btn frontpen-btn-ghost';
+            review.type='button';
+            review.textContent=i18n.review;
+            bar.appendChild(review);
+            review.onclick=function(){
+                var dialog=document.createElement('dialog');
+                dialog.className='frontpen-review';
+                dialog.setAttribute('aria-label',i18n.review);
+                function field(tag,content){
+                    var el=document.createElement(tag);
+                    el.textContent=content;
+                    dialog.appendChild(el);
+                    return el;
+                }
+                var close=field('button',i18n.dismiss);
+                close.onclick=function(){dialog.close();};
+                dialog.onclose=function(){dialog.remove();review.focus();};
+                var blocks=editableEls().filter(function(b){return b.getAttribute('data-frontpen-locked')!=='1';});
+                var which=field('select','');
+                which.setAttribute('aria-label',i18n.review);
+                blocks.forEach(function(block,i){
+                    which.add(new Option((i+1)+' · '+block.textContent.trim().slice(0,45),i));
+                    if(!block._fpStart)block._fpStart={text:block.textContent};
+                });
+                field('h3',i18n.before);
+                var before=field('p','');
+                field('h3',i18n.current);
+                var now=field('p','');
+                var result=field('p','');
+                result.setAttribute('role','status');
+                var sequence=0;
+                function activate(){
+                    sequence++;
+                    var el=blocks[which.selectedIndex];
+                    before.textContent=el._fpStart.text;
+                    now.textContent=el.textContent;
+                    result.textContent='';
+                }
+                which.onchange=activate;
+                activate();
+                function action(mode,label){
+                    var btn=field('button',label);
+                    btn.onclick=function(){
+                        var text=now.textContent.slice(0,4000);
+                        if(mode==='check'){
+                            text=Array.from(blocks[which.selectedIndex].querySelectorAll('a[href]')).filter(function(a){return a.origin===location.origin;}).map(function(a){return a.href;}).slice(0,20).join('\n');
+                            if(!text || text.length>4000){result.textContent=i18n.noLinks;return;}
+                        }
+                        var request=++sequence;
+                        result.textContent='…';
+                        btn.disabled=true;
+                        apiFetch({url:cfg.restUrl+'/review',method:'POST',data:{post_id:cfg.postId,mode:mode,text:text,language:language?language.value:''}}).then(function(r){
+                            if(request===sequence)result.textContent=r.text;
+                        }).catch(function(e){if(request===sequence)result.textContent=e.message||i18n.review;}).finally(function(){btn.disabled=false;});
+                    };
+                }
+                action('check',i18n.checkLocal);
+                if(cfg.hasAI){
+                    field('p',i18n.aiNotice);
+                    action('grammar',i18n.grammar);
+                    action('links',i18n.suggest);
+                    var language=field('input','');
+                    language.setAttribute('aria-label',i18n.language);
+                    language.value=document.documentElement.lang||'en';
+                    language.maxLength=60;
+                    action('translate',i18n.translate);
+                }
+                dialog.appendChild(result);
+                document.body.appendChild(dialog);
+                dialog.showModal();
+            };
+        }
+
+        bar.appendChild( statusEl );
 		document.body.appendChild( bar );
 		if ( hasEditableBlocks && window.FrontpenLinks ) {
 			links = window.FrontpenLinks( {
@@ -171,7 +246,8 @@
 			el.setAttribute( 'contenteditable', 'true' );
 			el.setAttribute( 'spellcheck', 'true' );
 			el.classList.add( 'frontpen-live' );
-			if ( typeof el._frontpenBaseline === 'undefined' ) { el._frontpenBaseline = el.innerHTML; }
+			if(!el._fpStart) el._fpStart={text:el.textContent};
+            if ( typeof el._frontpenBaseline === 'undefined' ) { el._frontpenBaseline = el.innerHTML; }
 			el._frontpenAttributes = {};
 			[ 'role', 'aria-label', 'aria-multiline' ].forEach( function ( name ) {
 				el._frontpenAttributes[ name ] = el.getAttribute( name );

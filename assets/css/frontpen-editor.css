@@ -196,3 +196,4 @@
 		display: none !important;
 	}
 }
+.frontpen-review{width:min(600px,88vw);max-height:80vh;overflow:auto;border:none;border-radius:14px;padding:24px;background:#fff;color:#152943}.frontpen-review::backdrop{background:#1239}.frontpen-review p{white-space:pre-wrap;overflow-wrap:anywhere}.frontpen-review button,.frontpen-review select,.frontpen-review input{max-width:100%;padding:8px 12px;margin:4px;font-size:15px}.frontpen-review input{width:9em}

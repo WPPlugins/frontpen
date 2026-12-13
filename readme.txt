@@ -2,15 +2,17 @@
 Contributors: gopalbogati
 Tags: front-end editing, inline editor, internal links, content editing, block editor
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Edit WordPress text and links on the front end. Find internal pages, update copy, and save changes without opening the block editor.
 
 == Description ==
+
+Review text before and after edits. Check up to 20 same-origin post links in a block. Archives, custom routes and redirects can appear unresolved. Optional AI offers grammar, translation and link suggestions for manual review.
 
 **Frontpen is a front-end text editor for WordPress** that helps site owners and content teams make everyday updates directly on a post or page. Correct a typo, refresh an outdated sentence, or add a relevant internal link while viewing your content.
 
@@ -125,8 +127,16 @@ Ctrl/Cmd+B and Ctrl/Cmd+I provide the browser's bold and italic commands, and Sh
 2. Edit mode with outlined text regions.
 3. Settings for supported blocks, roles and per-user access.
 4. Insert/edit link dialog with search for published posts and pages.
+5. Review text and check local links before editing. Rendered example with sample data.
+
+== External services ==
+
+On WordPress 7.0 or later, optional AI actions send up to 4,000 characters from the selected block, the requested language and, for link suggestions, up to 40 published titles to the text provider configured in the WordPress AI Client. Only an explicit request initiates this. Check the configured provider’s terms, retention and fees first. Review generated suggestions before use.
 
 == Changelog ==
+
+= 1.6.0 =
+* Review text before and after edits. Check up to 20 same-origin post links in a block. Archives, custom routes and redirects can appear unresolved. Optional AI offers grammar, translation and link suggestions for manual review.
 
 = 1.5.0 =
 * Add an inline link editor: insert, update or remove links without leaving the page.
